@@ -166,3 +166,12 @@ add_changes <- function(df, var) {
   df[[paste0(var, "_dn")]] <- pmin(d, 0)
   df
 }
+
+
+# ---- Modeling conventions ------------------------------------------------------
+
+# Shared chronological train/test split. Train on weeks before TEST_START and
+# score on TEST_START onward, so every model in the project is tested on the
+# same weeks and test errors are comparable.
+TEST_START <- as.Date("2019-01-07")
+is_test <- function(week) as.Date(week) >= TEST_START
