@@ -46,7 +46,7 @@ Final Project/
 |---|---|---|---|
 | Crude-only baseline: how well crude predicts gas vs diesel | Jack | `build_core.R` | `analysis_crude_baseline.R` |
 | War and risk: does risk change how crude passes through? | Lucas | `build_side_war_risk.R` | `analysis_war_risk.R` |
-| | | | |
+| Crude pass-through and lags: do rises pass through faster than falls, and do lags help? | Arjun | none (core data only) | `analysis_passthrough.R` |
 | | | | |
 
 Add your row when you start.
