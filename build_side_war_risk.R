@@ -35,7 +35,8 @@ side <- daily_to_week(vix, "vix")
 #
 # The GPR index measures geopolitical risk using newspaper coverage
 # of geopolitical threats and adverse geopolitical events.
-gpr <- read.csv("data/raw/gpr_monthly.csv", stringsAsFactors = FALSE)
+gpr <- read.csv("data/raw/gpr_monthly.csv", stringsAsFactors = FALSE,
+                fileEncoding = "UTF-8-BOM")
 
 # Select the relevant monthly variables:
 # month: Observation month
@@ -58,6 +59,10 @@ gpr$date <- as.Date(gpr$date, format = "%m/%d/%Y")
 #
 # Note: These contemporaneous monthly values are intended for retrospective
 # analysis. Publication delays must be considered when forecasting.
+#
+# Note: The last month in the download (November 2026) was exported before the
+# month ended, so its values cover only part of the month and may be revised.
+# It is kept as downloaded (guideline 10); refresh the file to update it.
 gpr_w <- monthly_to_week(gpr, c("gpr", "gprt", "gpra"), core$week)
 
 # Merge monthly geopolitical risk variables with the weekly VIX data.
@@ -69,7 +74,8 @@ side <- merge(side, gpr_w, by = "week", all = TRUE)
 # Source: Caldara and Iacoviello Daily Geopolitical Risk Index
 # Daily GPR allows us to capture short-term geopolitical shocks that
 # may be obscured by monthly averages.
-gpr_daily <- read.csv("data/raw/gpr_daily.csv", stringsAsFactors = FALSE)
+gpr_daily <- read.csv("data/raw/gpr_daily.csv", stringsAsFactors = FALSE,
+                      fileEncoding = "UTF-8-BOM")
 
 # Select the relevant daily variables:
 # date: Daily observation date
@@ -78,7 +84,7 @@ gpr_daily <- read.csv("data/raw/gpr_daily.csv", stringsAsFactors = FALSE)
 # Only the overall daily index is selected because the monthly dataset
 # already provides separate measures of geopolitical threats and acts.
 gpr_daily <- gpr_daily[, c("date", "GPRD")]
-names(gpr_daily)[2] <- "gpr_weekly"
+names(gpr_daily)[2] <- "gprd"
 
 # Convert dates to R's Date format.
 gpr_daily$date <- as.Date(gpr_daily$date, format = "%m/%d/%Y")
@@ -86,15 +92,15 @@ gpr_daily$date <- as.Date(gpr_daily$date, format = "%m/%d/%Y")
 # Remove thousands separators and convert GPR values to numeric.
 # Some values (e.g., "1,045.60") caused R to import the column as character.
 # This preserves the original numerical values while allowing aggregation.
-gpr_daily$gpr_weekly <- as.numeric(gsub(",", "", gpr_daily$gpr_weekly))
+gpr_daily$gprd <- as.numeric(gsub(",", "", gpr_daily$gprd))
 
 # Create a weekly geopolitical risk table by averaging daily GPR
 # observations over the seven days preceding each Monday.
-# gpr_weekly_days counts the number of observations used in each average.
+# gprd_days counts the number of observations used in each average.
 #
 # This provides a higher-frequency measure of geopolitical risk than
 # the monthly GPR variables.
-gpr_daily_w <- daily_to_week(gpr_daily, "gpr_weekly")
+gpr_daily_w <- daily_to_week(gpr_daily, "gprd")
 
 # Merge weekly GPR with the existing financial and geopolitical risk variables.
 side <- merge(side, gpr_daily_w, by = "week", all = TRUE)

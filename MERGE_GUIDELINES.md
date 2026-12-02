@@ -118,7 +118,13 @@ Add a row for every variable in your side file.
 
 | Column | Side file | Meaning | Units | Source and series ID | Starts | Owner |
 |---|---|---|---|---|---|---|
-| `vix` (example) | `side_risk.csv` | CBOE VIX, prior-week average | index | FRED VIXCLS | 1990 | |
+| `vix` | `side_war_risk.csv` | CBOE VIX, average of trading days in the 7 days before `week` | index | FRED VIXCLS | 1990 | |
+| `vix_days` | `side_war_risk.csv` | Trading days behind `vix` | count | derived | 1990 | |
+| `gpr` | `side_war_risk.csv` | Geopolitical Risk index for the month `week` falls in | index (1985–2019 = 100) | Caldara and Iacoviello, `GPR` in `data_gpr_export.xls` | 1985 | |
+| `gprt` | `side_war_risk.csv` | GPR threats subindex, same month | index | Caldara and Iacoviello, `GPRT` | 1985 | |
+| `gpra` | `side_war_risk.csv` | GPR acts subindex, same month | index | Caldara and Iacoviello, `GPRA` | 1985 | |
+| `gprd` | `side_war_risk.csv` | Daily GPR index, average of the 7 days before `week` | index | Caldara and Iacoviello, `GPRD` in `data_gpr_daily_recent.xls` | 1985 | |
+| `gprd_days` | `side_war_risk.csv` | Days behind `gprd` | count | derived | 1985 | |
 | | | | | | | |
 
 ## Before you share a side file

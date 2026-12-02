@@ -43,9 +43,23 @@ core$brent_nom_gal <- core$brent_nom / 42
 
 # 4. CPI, deflator, and real prices --------------------------------------------
 names(cpi)[2] <- "cpi"
-base_months <- cpi$cpi[format(cpi$date, "%Y") == as.character(base_year)]
-if (length(base_months) != 12) stop("CPI does not have all 12 months of ", base_year, ".")
-cpi_base <- mean(base_months)
+# BLS never published October 2025 CPI (federal government shutdown), so FRED
+# has no value for that month. The base is the mean of the other 11 months of
+# 2025. Any other missing base-year month still stops the build. The weeks of
+# October 2025 keep cpi, deflator, and real prices as NA (guideline 9).
+known_missing <- as.Date("2025-10-01")
+base_rows <- cpi[format(cpi$date, "%Y") == as.character(base_year), ]
+expected  <- seq(as.Date(paste0(base_year, "-01-01")), by = "month", length.out = 12)
+expected  <- expected[!expected %in% known_missing]
+if (!setequal(base_rows$date, expected)) {
+  stop("CPI for ", base_year, " is missing months other than the known gap: ",
+       paste(format(expected[!expected %in% base_rows$date]), collapse = ", "))
+}
+cpi_base <- mean(base_rows$cpi)
+base_note <- if (any(format(known_missing, "%Y") == as.character(base_year))) {
+  paste0(" (mean of ", nrow(base_rows), " months; missing: ",
+         paste(format(known_missing, "%Y-%m"), collapse = ", "), ")")
+} else ""
 
 core <- core[order(core$week), ]
 core$cpi      <- monthly_to_week(cpi, "cpi", core$week)$cpi
@@ -89,7 +103,7 @@ writeLines(c(
   paste("Weeks:", nrow(core)),
   paste("First week:", format(min(core$week))),
   paste("Last week:", format(max(core$week))),
-  paste0("Real prices: constant ", base_year, " dollars, CPIAUCSL base = ", round(cpi_base, 3)),
+  paste0("Real prices: constant ", base_year, " dollars, CPIAUCSL base = ", round(cpi_base, 3), base_note),
   "Raw FRED pull times: data/raw/pull_log.csv"
 ), file.path("data", "core_weekly_meta.txt"))
 cat("Wrote data/core_weekly.csv and data/core_weekly_meta.txt\n")
