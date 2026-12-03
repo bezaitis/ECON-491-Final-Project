@@ -1,0 +1,149 @@
+## Do crude rises pass through faster than falls, and do lags help? {#passthrough}
+
+*Arjun Sahu. Data: core data only. Models: `analysis_passthrough.R`.*
+
+```{r passthrough-setup}
+passthrough_res      <- read_results("passthrough")
+passthrough_best_gas <- best_model(passthrough_res, "gas")
+passthrough_best_dsl <- best_model(passthrough_res, "diesel")
+
+# One model's row, by its id in the model name (e.g. "D0" = random walk)
+passthrough_id  <- function(model) sub("^PT (\\S+):.*", "\\1", model)
+passthrough_row <- function(o, id) {
+  passthrough_res[passthrough_res$outcome == o & passthrough_id(passthrough_res$model) == id, ]
+}
+passthrough_rw_gas <- passthrough_row("gas", "D0")
+passthrough_rw_dsl <- passthrough_row("diesel", "D0")
+passthrough_p1_gas <- passthrough_row("gas", "P1")
+passthrough_p1_dsl <- passthrough_row("diesel", "P1")
+
+# Cut in test MSE relative to the random walk
+passthrough_vs_rw <- function(row, rw) 1 - row$test_mse / rw$test_mse
+```
+
+### Question
+
+The baseline uses only this week's crude price. This section asks whether the
+timing and direction of crude moves add information. Do more weeks of crude
+lags help? How many weeks does a crude move take to reach the pump? And do pump
+prices rise faster than they fall ("rockets and feathers")? If pass-through is
+slow or uneven, a model that tracks recent crude changes should beat crude alone.
+
+### Data
+
+Core data only: real WTI (converted to dollars per gallon), real gasoline and
+real diesel from `core_weekly.csv`. From these, `analysis_passthrough.R` builds:
+
+- the crude price lagged 1 to 12 weeks;
+- this week's crude change and its 12 lags, split into rises and falls;
+- the pump price's own weekly changes over the previous 4 weeks;
+- an error-correction gap: how far last week's pump price sat from the M1 line,
+  with the M1 line fit on training weeks only.
+
+The lags need 13 weeks of history, so the sample starts on 1994-04-25 with
+1,252 training weeks. M1 is refit on these weeks (P0) so every comparison uses
+the same weeks. The test weeks are the baseline's 400 weeks from 2019-01-07.
+October 2025 CPI was never published, so the deflator for those 4 weeks is
+filled by log-linear interpolation; the filled weeks are used only as lagged
+inputs, never as targets. Nothing looks ahead: the newest pump price a model
+uses is last week's, which is known before this week's.
+
+### Method
+
+Two blocks of models:
+
+- **Levels (P1).** The baseline regression with 12 weekly crude lags.
+- **Dynamic (D0 to D4).** Predict this week's change in the pump price and add
+  it to last week's price. D0 is a random walk (no change). D1 adds this week's
+  crude change and 12 lags, D2 splits them into rises and falls, D3 adds the
+  pump price's own recent changes, and D4 adds the error-correction gap (D4s is
+  the same model with rises and falls combined).
+
+On D4's 31 predictors I then ran the course's machine-learning methods: forward
+stepwise selection (best subset would mean 2^31 models), ridge, lasso,
+principal components regression, a pruned regression tree, bagging, random
+forest, boosting, and an average of D4, lasso, random forest and boosting.
+Cross-validation uses 10 contiguous blocks of training weeks, not random folds,
+and boosting picks its number of trees on the last 20% of training weeks. The
+90% intervals come from a block bootstrap of the test errors (26-week blocks).
+
+### Results compared with the baseline
+
+```{r passthrough-table}
+passthrough_keep <- c("P0", "P1", "D0", "D1", "D2", "D3", "D4", "D7", "D11", "D14")
+passthrough_tab  <- passthrough_res[passthrough_id(passthrough_res$model) %in% passthrough_keep, ]
+results_table(passthrough_tab, caption = "Selected models, test weeks from 2019-01-07; improvement is relative to M1 refit on the same training weeks. All 17 models per fuel are in output/passthrough_results.csv.")
+```
+
+The best gasoline model, `r passthrough_best_gas$model`, has a test RMSE of
+`r usd(passthrough_best_gas$test_rmse)` per gallon, a
+`r pct(passthrough_best_gas$improvement)` improvement over M1. For diesel,
+`r passthrough_best_dsl$model` reaches `r usd(passthrough_best_dsl$test_rmse)`
+(`r pct(passthrough_best_dsl$improvement)`). Most of that gain comes from
+knowing last week's price: the random walk alone cuts M1's test MSE by
+`r pct(passthrough_rw_gas$improvement)` for gas and
+`r pct(passthrough_rw_dsl$improvement)` for diesel. The real test is the random
+walk. Against it, the best models cut test MSE by a further
+`r pct(passthrough_vs_rw(passthrough_best_gas, passthrough_rw_gas))` for gas
+(90% interval 56% to 65%) and
+`r pct(passthrough_vs_rw(passthrough_best_dsl, passthrough_rw_dsl))` for diesel
+(33% to 50%).
+
+More crude lags in levels barely help: 12 lags (P1) improve gas by
+`r pct(passthrough_p1_gas$improvement)` (interval 0% to 11%) and leave diesel
+0.5% worse.
+
+```{r passthrough-fig-rf, fig.cap = "Cumulative pump-price change after a permanent $1/gal crude rise and fall, from the asymmetric error-correction model (D4), with 90% bootstrap bands. Diesel passes rises through faster than falls in the first week; for gasoline the gap is not significant."}
+fig("passthrough_rockets_feathers.png")
+```
+
+```{r passthrough-fig-rw, fig.cap = "Cut in test MSE relative to the random walk, with 90% block-bootstrap intervals. Every dynamic model beats the random walk, and the machine-learning methods do no better than the linear model."}
+fig("passthrough_vs_random_walk.png")
+```
+
+### What it means
+
+**Crude timing helps; crude levels don't.** Adding lags of the crude price does
+not fix the baseline. Their long-run sums (1.07 gas, 1.30 diesel) match the M1
+slopes, and diesel's miss after 2018 is a shift in level, not a timing problem.
+Once last week's pump price is known, this week's crude moves cut the error by
+about 60% for gas and 40% for diesel, and the intervals are far from zero. About
+half of a week's pump move is crude news; the rest is the price's own momentum
+and things this question leaves out.
+
+**Rockets and feathers shows up in diesel, briefly.** A $1/gal crude rise adds
+$0.50 to diesel in the same week; a fall takes off $0.31 (difference +0.19,
+interval +0.10 to +0.29). After one week the gap is +0.17 (+0.06 to +0.33), and
+from week 2 on it is no longer significant. Gasoline moves 0.44 for a rise and
+0.36 for a fall (difference interval -0.04 to +0.23), and falls catch up within
+a week, so there is no significant asymmetry. Splitting rises and falls improves
+the fit against the random walk by 1.5 to 2 points in every comparison: small,
+but consistent.
+
+**Error correction is slow and does not help out of sample.** Each week 4.7%
+(gas) and 2.3% (diesel) of the gap from the M1 line closes, a half-life of about
+30 weeks for diesel. On the test weeks the gap adds nothing for gas and hurts
+diesel, because it pulls diesel back toward the 1994-2018 relation, which broke
+after 2021.
+
+**Pass-through is linear.** Lasso keeps 12 of 31 predictors and forward
+stepwise 7 to 8 (same-week rise and fall, last week's fall, last week's own
+change, the gap); both match OLS on the test weeks. PCR keeps all 31 components,
+because weekly changes are barely correlated, so there is nothing to compress.
+Bagging and random forests explain 92% of the training weeks' changes (OLS 54%
+to 59%) but are no better on the test weeks, and a single tree is the worst
+dynamic model. The ensemble average is best for gas, by a hair.
+
+### Limitations
+
+- The dynamic models forecast one week ahead from last week's price. They
+  cannot say where prices will be months out, so they should be judged against
+  the random walk, not against M1.
+- The test weeks include 2020 and 2022, both unusual. The bootstrap intervals
+  assume 26-week blocks capture the dependence in the errors.
+- Weekly data cannot show pass-through within a week, so part of the
+  "same-week" effect may simply be timing inside the week.
+- SVM was not run, because the e1071 package was not installed.
+- Diesel's post-2021 level shift (wider refinery margins) is not modelled.
+  Supply and refinery data, such as inventories and crack spreads, would be the
+  next thing to try.
