@@ -1,0 +1,118 @@
+<!--
+Seasonality analysis. The report reads generated results from analysis_seasonality.R.
+-->
+
+## Seasonality: does the calendar improve on crude alone? {#seasonality}
+
+*Siheng An. Shared core data. Models in `analysis_seasonality.R`.*
+
+```{r seasonality-setup}
+seasonality_detail <- read.csv(file.path("output", "seasonality_detail.csv"))
+seasonality_effects <- read.csv(file.path("output", "seasonality_month_effects.csv"))
+seasonality_month <- subset(seasonality_detail, model == "Monthly indicators")
+seasonality_subset <- subset(seasonality_detail, model == "Best subset")
+seasonality_backward <- subset(seasonality_detail, model == "Backward selection")
+seasonality_gas_month <- subset(seasonality_month, outcome == "gas")
+seasonality_gas_subset <- subset(seasonality_subset, outcome == "gas")
+seasonality_gas_backward <- subset(seasonality_backward, outcome == "gas")
+seasonality_diesel_subset <- subset(seasonality_subset, outcome == "diesel")
+seasonality_terms <- function(terms) gsub(" + ", ", ", tolower(terms), fixed = TRUE)
+seasonality_gas_selection <- if (seasonality_gas_backward$terms == seasonality_gas_subset$terms) {
+  paste0("Both gasoline selection methods retain the same terms (",
+         seasonality_terms(seasonality_gas_subset$terms), ").")
+} else {
+  paste0("Gasoline terms differ across backward selection (",
+         seasonality_terms(seasonality_gas_backward$terms), ") and best subset (",
+         seasonality_terms(seasonality_gas_subset$terms), ").")
+}
+seasonality_same_models <- seasonality_subset$outcome[
+  seasonality_subset$terms == seasonality_backward$terms[match(seasonality_subset$outcome,
+                                                             seasonality_backward$outcome)]]
+seasonality_gas_effects <- subset(seasonality_effects, outcome == "gas")
+seasonality_gas_high <- seasonality_gas_effects[which.max(seasonality_gas_effects$effect), ]
+seasonality_gas_low <- seasonality_gas_effects[which.min(seasonality_gas_effects$effect), ]
+```
+
+### Question
+
+Does the calendar improve weekly pump-price prediction beyond WTI alone?
+Summer driving demand and gasoline blend changes can affect gasoline prices.
+Seasonal supply disruptions can affect both fuels.
+
+### Data
+
+We use the same Monday-keyed gasoline, diesel and WTI series as M1 (FRED
+GASREGW, GASDESW and DCOILWTICO), in 2025 dollars per gallon. WTI uses the
+prior week's observations and is divided by 42. All models use the original
+`r format(m1_gas$n_train, big.mark = ",")` training and `r m1_gas$n_test` holdout
+weeks. From the survey date we mark the general federal retail summer-blend
+window (June 1 to September 15) and Atlantic hurricane season (June 1 to
+November 30). [EPA gasoline volatility
+rules](https://www.epa.gov/gasoline-standards/gasoline-reid-vapor-pressure)
+and [NOAA hurricane climatology](https://www.nhc.noaa.gov/climo/).
+
+### Method
+
+We first add month indicators to M1. A compact alternative uses four
+groups of features: annual and semiannual sine/cosine pairs, the summer-blend
+indicator, and the hurricane-season indicator. Backward selection starts
+with all four groups and removes the one whose removal increases training
+RSS the least. Best subset searches every combination. WTI stays in every
+model, and each sine/cosine pair stays together. We choose the number of
+groups by pooled MSE in expanding-window validation from 2011 to 2018, then
+refit on all training weeks. Paired 95% intervals for test gains use 1,000
+moving-block draws of 26 consecutive scored weeks. The draws keep each
+model's loss paired with M1's loss for the same week.
+
+### Results compared with the baseline
+
+```{r seasonality-table}
+seasonality_scores <- subset(seasonality_detail,
+                             !(outcome %in% seasonality_same_models & model == "Backward selection"))
+seasonality_scores$model[seasonality_scores$outcome %in% seasonality_same_models &
+                           seasonality_scores$model == "Best subset"] <- "Backward / best subset"
+seasonality_table <- data.frame(
+  Fuel = c(gas = "Gasoline", diesel = "Diesel")[seasonality_scores$outcome],
+  Model = seasonality_scores$model,
+  RMSE = seasonality_scores$test_rmse,
+  Gain = sprintf("%.1f%% (%.1f to %.1f)", 100 * seasonality_scores$improvement,
+                 100 * seasonality_scores$improvement_lo95, 100 * seasonality_scores$improvement_hi95))
+knitr::kable(seasonality_table, row.names = FALSE, booktabs = TRUE, digits = 3,
+             col.names = c("Fuel", "Model", "Test RMSE", "MSE cut vs M1 (95% CI)"),
+             caption = "Seasonal regressions on the shared holdout. RMSE is in real dollars per gallon.")
+```
+
+Adding month indicators cuts gasoline MSE by
+`r pct(seasonality_gas_month$improvement, 1)`. `r seasonality_gas_selection`
+The best-subset model
+cuts gasoline MSE by `r pct(seasonality_gas_subset$improvement, 1)`, with a
+95% interval of `r pct(seasonality_gas_subset$improvement_lo95, 1)` to
+`r pct(seasonality_gas_subset$improvement_hi95, 1)`. The diesel fit retains
+all four groups. Its test MSE is
+`r pct(abs(seasonality_diesel_subset$improvement), 1)`
+`r if (seasonality_diesel_subset$improvement < 0) "higher" else "lower"` than
+M1's. The interval for that difference spans zero.
+
+```{r seasonality-figure, fig.cap="Fitted monthly price shifts at a fixed WTI price, relative to the mean of the twelve monthly effects. Vertical bars are pointwise 95% training block-bootstrap intervals."}
+fig("seasonality_month_effects.png")
+```
+
+### What it means
+
+At a fixed WTI price, the fitted gasoline price in
+`r month.name[seasonality_gas_high$month]` is
+`r usd(seasonality_gas_high$effect - seasonality_gas_low$effect, 2)` per
+gallon above `r month.name[seasonality_gas_low$month]`. The two seasonal
+cycles capture nearly the same gasoline test gain as the full calendar
+model. Gasoline RMSE
+falls from `r pct(seasonality_detail$rmse_over_mean_price[seasonality_detail$outcome == "gas" & seasonality_detail$model == "M1 simple (WTI)"], 1)`
+to `r pct(seasonality_gas_subset$rmse_over_mean_price, 1)` of its mean test
+price. The corresponding diesel share with best subset is
+`r pct(seasonality_diesel_subset$rmse_over_mean_price, 1)`.
+
+### Limitations
+
+Monthly effects reflect several factors that vary together. Estimating the
+effect of a specific fuel rule or storm would require data on where and when
+it occurred. The scores use the group's retrospective CPI vintage, and the
+bootstrap intervals describe uncertainty within this holdout period.
