@@ -1,8 +1,12 @@
 ---
 title: "Do Gas Prices Follow Crude Oil?"
 subtitle: "ECON 491 Final Project, University of Illinois, Fall 2026"
-author: "TODO: group member names"
-date: "`r format(Sys.Date(), '%B %d, %Y')`"
+author:
+  - Siheng An (sihenga2)
+  - John Bezaitis (jackb8)
+  - Lucas Meyer (lucasdm2)
+  - Arjun Sahu (arjunbs2)
+date: "`r format(Sys.Date(), '%B %e, %Y')`"
 output:
   pdf_document:
     toc: true
@@ -12,6 +16,8 @@ output:
 header-includes:
   - \usepackage{float}
   - \floatplacement{figure}{H}
+  - \usepackage[document]{ragged2e}
+  - \renewcommand{\and}{\\}  # stack authors one per line
 fontsize: 11pt
 geometry: margin=1in
 ---
@@ -77,6 +83,16 @@ m1_gas    <- baseline[baseline$outcome == "gas"    & grepl("^M1 simple \\(WTI\\)
 m1_diesel <- baseline[baseline$outcome == "diesel" & grepl("^M1 simple \\(WTI\\)", baseline$model), ]
 core <- read_project_csv("data/core_weekly.csv")
 
+# ---- Numbers for the introduction and conclusion ----------------------------------
+# Each section's own M1 refit row is dropped so "best" means best added model.
+intro_drop_m1 <- function(r) r[!grepl("^M1 simple|refit", r$model), ]
+intro_sea <- intro_drop_m1(read_results("seasonality"))
+intro_war <- intro_drop_m1(read_results("war_risk"))
+intro_pt  <- read_results("passthrough")
+intro_pt_rw    <- function(o) intro_pt[intro_pt$outcome == o & grepl("^PT D0:", intro_pt$model), ]
+intro_pt_vs_rw <- function(o) 1 - best_model(intro_pt, o)$test_mse / intro_pt_rw(o)$test_mse
+intro_wti_apr2020 <- core$wti_nom[core$week == as.Date("2020-04-27")]
+
 # ---- Sections --------------------------------------------------------------------
 # The baseline comes first, then every other writeup/<topic>.Rmd in name order.
 # Files starting with "_" (the template) are skipped.
@@ -87,10 +103,29 @@ sections <- c(intersect(first, sections), setdiff(sections, first))
 
 # Introduction
 
-TODO (group): the question, why it matters, and a one-paragraph preview of the
-findings. The question: how well does crude oil alone predict U.S. retail
-gasoline and diesel prices, and how much does each additional set of predictors
-improve on that?
+Gasoline and diesel are made from crude oil, so when crude prices move, pump
+prices usually follow. But crude is not the whole story. Refining costs, taxes,
+the time of year and world events can all push pump prices up or down. This
+report asks two questions. First, how well does the price of crude oil alone
+predict weekly U.S. gasoline and diesel prices? Second, how much better do the
+predictions get when we add other information?
+
+We start with a simple baseline that predicts the pump price from the price of
+crude oil (WTI). Each group member then tested one set of extra predictors
+against that baseline: how quickly crude price changes reach the pump, the time
+of year, and measures of war and financial risk. Every model is trained on data
+from before 2019 and tested on 2019 onward, so all models are judged on the same
+weeks they never saw.
+
+In short, crude alone does well for gasoline, with a typical error of
+`r usd(m1_gas$test_rmse, 2)` per gallon, but poorly for diesel, with a typical
+error of `r usd(m1_diesel$test_rmse, 2)`, because diesel prices have stayed
+well above their old link to crude in recent years. The time of year helps
+gasoline (a `r pct(best_model(intro_sea, "gas")$improvement)` improvement on
+the baseline) but not diesel. Risk measures help a little, more for diesel
+than for gasoline. The biggest gains come from using last week's pump price
+together with the latest crude price changes, which predict next week's price
+far better than any other model.
 
 # Data
 
@@ -104,12 +139,23 @@ week, and CPI-U, which we use to express every price in constant 2025 dollars.
 Each question adds its own variables from a separate side file merged on the
 same week key; those are described in its section.
 
-TODO (group): anything else the reader needs about the data (sources, the
-October 2025 CPI gap, the April 2020 negative WTI price).
+All of the core data come from FRED, the Federal Reserve Bank of St. Louis's
+public data site: gasoline (GASREGW), diesel (GASDESW), WTI (DCOILWTICO), Brent
+(DCOILBRENTEU) and CPI (CPIAUCSL). The downloaded files are saved in
+`data/raw/`, so every result in this report can be rebuilt from the same data.
+
+Two details are worth knowing. First, the government did not publish CPI for
+October 2025 because of the federal shutdown, so real prices are missing for
+those weeks. The most recent weeks are also missing until their month's CPI is
+released. We leave these weeks out rather than guess at them (the pass-through
+section fills the October gap only where it is used as a past input). Second,
+WTI briefly traded below zero on April 20, 2020. Because we average crude over
+each week's trading days, that week's average stays positive
+(`r usd(intro_wti_apr2020, 2)` a barrel), so it needs no special handling.
 
 # How models are compared
 
-Every model is trained on weeks before `r format(TEST_START, "%B %d, %Y")` and
+Every model is trained on weeks before `r format(TEST_START, "%B %e, %Y")` and
 scored on the same `r m1_gas$n_test` test weeks from that date on. The
 benchmark is the crude-only baseline (M1): real retail price regressed on the
 real WTI price per gallon. On the test weeks it has a root mean squared error
@@ -134,7 +180,9 @@ cmp <- do.call(rbind, lapply(files, function(f) {
   if (!"improvement" %in% names(r)) r$improvement <- NA
   q <- sub("_results\\.csv$", "", basename(f))
   # The baseline row is M1 itself, not the best of the baseline file's models.
+  # Other files drop their own M1 refit rows, so "best" is the best added model.
   if (q == "baseline") r <- r[grepl("^M1 simple \\(WTI\\)", r$model), ]
+  else r <- intro_drop_m1(r)
   do.call(rbind, lapply(unique(r$outcome), function(o) {
     b <- best_model(r, o)
     data.frame(question = q, outcome = o, model = b$model,
@@ -151,13 +199,38 @@ knitr::kable(cmp, col.names = c("Question", "Outcome", "Best model", "Test RMSE 
              booktabs = TRUE, escape = FALSE, row.names = FALSE, align = "l")
 ```
 
-TODO (group): read across the table. Note that models using last week's pump
-price have a different information set from M1; their sections compare them
-with a random walk as well.
+Read the improvement column with care. The pass-through models use last
+week's pump price, which the other models do not, so their large gains are not
+a fair comparison with the rest. Their section also compares them with a random
+walk (this week's price equals last week's). Among models that use only crude
+and outside information, the time of year gives the largest gain for gasoline,
+and risk interactions give the largest gain for diesel.
 
 # Conclusion
 
-TODO (group).
+Crude oil explains most of the movement in pump prices, but how much depends on
+the fuel. For gasoline, crude alone misses by about
+`r usd(m1_gas$test_rmse, 2)` per gallon in a typical test week. Adding the time
+of year improves on that by `r pct(best_model(intro_sea, "gas")$improvement)`,
+because gasoline costs more in spring and summer than crude alone would suggest.
+For diesel, crude alone misses by about `r usd(m1_diesel$test_rmse, 2)` per
+gallon, because diesel prices have stayed well above their old link to crude in
+recent years. None of our outside predictors closes that gap: the time of year
+does not help diesel, and risk measures improve on the baseline by at most
+`r pct(best_model(intro_war, "diesel")$improvement)`.
+
+The best short-term forecasts combine last week's pump price with recent crude
+price changes. These models beat simply carrying last week's price forward by
+about `r pct(intro_pt_vs_rw("gas"))` for gasoline and
+`r pct(intro_pt_vs_rw("diesel"))` for diesel. They also show that diesel prices
+react faster when crude rises than when it falls, though the difference fades
+within about two weeks.
+
+Our results have limits. Every model is tested on one period, 2019 onward,
+which includes the 2020 price crash and the 2022 price spike, so the numbers
+could look different in calmer years. Natural next steps are to add refinery
+and inventory data, which may explain diesel's higher prices, and to test the
+models over several different time periods.
 
 # Reproducing these results {-}
 

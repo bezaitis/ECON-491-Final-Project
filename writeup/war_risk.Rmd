@@ -73,7 +73,7 @@ lags are used to align the modeling sample with the baseline, rather
 than as additional predictors. The resulting sample contains
 `r format(war_risk_best_gas$n_train, big.mark = ",")` training weeks
 and `r war_risk_best_gas$n_test` test weeks, with the test period
-beginning on `r format(TEST_START, "%B %d, %Y")`.
+beginning on `r format(TEST_START, "%B %e, %Y")`.
 
 ### Method
 

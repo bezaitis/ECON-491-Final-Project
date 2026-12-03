@@ -46,8 +46,8 @@ robustness check. Crude prices are averaged over the trading days of the prior
 week, so every predictor was known by the Monday the pump price was collected.
 
 Gasoline and diesel are modeled on the same weeks, starting in 1994 when the
-diesel series begins. The models are trained on the `r m1_gas$n_train` weeks
-before `r format(TEST_START, "%B %d, %Y")` and tested on the `r m1_gas$n_test`
+diesel series begins. The models are trained on the `r format(m1_gas$n_train, big.mark = ",")` weeks
+before `r format(TEST_START, "%B %e, %Y")` and tested on the `r m1_gas$n_test`
 weeks from that date on.
 
 ### Method
@@ -56,8 +56,12 @@ Each model is fit by ordinary least squares on the training weeks, separately
 for gasoline and diesel:
 
 - **M1:** price on current WTI. This is the project baseline.
-- **M2:** current WTI plus four weekly lags, which lets pump prices catch up
-  with crude over about a month.
+- **M2:** current WTI plus four weekly lags. A lag is simply crude's price
+  from an earlier week, so M2 uses this week's crude price and the prices from
+  each of the four weeks before it. The idea is that pump prices do not react
+  to crude right away: stations are still selling fuel that was bought and
+  refined at older prices, so a jump in crude can take several weeks to fully
+  reach the pump. M2 lets the model pick up that delay over about a month.
 - **M3:** a polynomial in WTI, to allow a curved relationship. The degree (1
   to 5) is chosen by 10-fold cross-validation on the training weeks only.
 - **M1 with Brent** in place of WTI.
@@ -91,7 +95,7 @@ Using Brent instead of WTI helps more, but it does not change the overall
 picture: the best crude-only diesel model, `r crude_baseline_best_dsl$model`,
 still misses by `r usd(crude_baseline_best_dsl$test_rmse, 2)` per gallon.
 
-```{r crude_baseline-pred, fig.cap = "Actual real prices (black) and crude-only predictions from M1 (red) and M2 (blue). The dashed line marks the start of the test period. Gasoline predictions stay close to actual prices after 2019; diesel prices sit above the predictions for most of the test period, most visibly in 2022."}
+```{r crude_baseline-pred, fig.cap = "Actual real prices (black) and crude-only predictions from M1 (red) and M2 (blue). The dashed line marks the start of the test period. Gasoline predictions stay close to actual prices after 2019; diesel prices sit above the predictions throughout the test period, most visibly in 2022."}
 fig("baseline_pred_over_time.png")
 ```
 
@@ -100,9 +104,9 @@ fig("baseline_pred_over_time.png")
 Crude oil alone is a strong benchmark for gasoline and a weak one for diesel.
 The gap is not because the diesel model fits worse in the training period; the
 two training $R^2$ values are nearly the same. It is because the relationship
-shifted after 2018. Diesel's margin over crude widened beyond anything seen in
-1994 to 2018, so M1 consistently under-predicts diesel in the test period
-(see the figure). Since the errors are a persistent gap rather than random noise,
+shifted after 2018: diesel now sells for more than its 1994 to 2018 link with
+crude would predict. M1 under-predicts diesel in every one of the test weeks,
+and by the most in 2022 and 2026 (see the figure). Since the errors are a persistent gap rather than random noise,
 more flexible functions of crude (lags, polynomials) cannot fix them. Improving
 on the diesel baseline needs predictors that capture diesel-specific conditions,
 which is what the later sections try. For gasoline, M1 leaves much less room to
