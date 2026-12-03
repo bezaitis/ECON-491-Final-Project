@@ -1,6 +1,6 @@
 # build_core.R
 # Builds data/core_weekly.csv, the shared core dataset for the ECON 491 project.
-# Owner: Jack. Open ECON491_gas.Rproj first so paths resolve to this folder.
+# Owner: John. Open ECON491_gas.Rproj first so paths resolve to this folder.
 # Teammates use the finished CSV and do not rerun this script.
 
 source("week_helpers.R")

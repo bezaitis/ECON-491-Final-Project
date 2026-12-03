@@ -9,7 +9,7 @@ All work is in R (base R only, no packages needed). Open `ECON491_gas.Rproj` in 
 | File | What it is | Rule |
 |---|---|---|
 | `week_helpers.R` | Shared functions for dates, checks, merging, lags | Don't edit your own copy. Propose changes to the group. |
-| `build_core.R` | Builds the core from FRED | Jack runs it. Everyone else uses the CSV. |
+| `build_core.R` | Builds the core from FRED | John runs it. Everyone else uses the CSV. |
 | `data/core_weekly.csv` | The core dataset | Read only |
 | `data/core_weekly_meta.txt` | Build date, sample, CPI base | Read only |
 | `data/raw/` | Original downloads, unedited (this is our data vintage) | Never edit files here by hand |

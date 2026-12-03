@@ -1,55 +1,122 @@
 <!--
-writeup/crude_baseline.Rmd: the baseline section (Jack). Starter built from
-_TEMPLATE.Rmd: tables, figures and inline numbers are wired to
-output/baseline_results.csv; the prose marked TODO still needs writing.
+writeup/crude_baseline.Rmd: the baseline section (John).
+Every number comes from output/baseline_results.csv or the core data.
 This section comes first in the report because every other section is
 compared against it.
 -->
 
 ## Crude-only baseline: how well does crude predict gas and diesel? {#crude_baseline}
 
-*TODO: your name. Data: core only (`build_core.R`). Models: `analysis_crude_baseline.R`.*
+*John. Data: core data only (`build_core.R`). Models: `analysis_crude_baseline.R`.*
 
 ```{r crude_baseline-setup}
 crude_baseline_res <- read_results("baseline")
+
+# Improvement over M1 (WTI) for the same outcome, for the table and the text.
+# Computed from the saved results; nothing is refit here.
+crude_baseline_m1mse <- ifelse(crude_baseline_res$outcome == "gas",
+                               m1_gas$test_mse, m1_diesel$test_mse)
+crude_baseline_res$improvement <- 1 - crude_baseline_res$test_mse / crude_baseline_m1mse
+crude_baseline_lagpoly <- crude_baseline_res[grepl("^M[23] ", crude_baseline_res$model), ]
+
+# Average real price over the test weeks, to put RMSE on a common scale.
+crude_baseline_test <- core[is_test(core$week) & !is.na(core$gas_real) & !is.na(core$diesel_real), ]
+crude_baseline_mean_gas <- mean(crude_baseline_test$gas_real)
+crude_baseline_mean_dsl <- mean(crude_baseline_test$diesel_real)
+
+crude_baseline_best_dsl <- best_model(crude_baseline_res, "diesel")
 ```
 
 ### Question
 
-TODO: how much of the weekly variation in retail gasoline and diesel prices
-crude oil alone explains, and whether that relationship holds up out of sample.
+Before asking what else drives pump prices, we need to know how far crude oil
+alone gets us. This section fits simple crude-only models of weekly retail
+gasoline and diesel prices and checks how well they predict weeks they were not
+trained on. The simple regression on WTI (M1) is the benchmark that every other
+section is compared against.
 
 ### Data
 
-TODO: core variables used (real retail prices, real WTI per gallon, Brent as a
-robustness check) and the training and test weeks.
+This section uses only the shared core data. The outcomes are the real retail
+price of regular gasoline and of on-highway diesel, in 2025 dollars per gallon.
+The predictor is the real WTI spot price divided by 42, so it is also in dollars
+per gallon and its slope reads as pass-through: how many cents at the pump go
+with a one-cent change in crude. Brent, converted the same way, is used as a
+robustness check. Crude prices are averaged over the trading days of the prior
+week, so every predictor was known by the Monday the pump price was collected.
+
+Gasoline and diesel are modeled on the same weeks, starting in 1994 when the
+diesel series begins. The models are trained on the `r m1_gas$n_train` weeks
+before `r format(TEST_START, "%B %d, %Y")` and tested on the `r m1_gas$n_test`
+weeks from that date on.
 
 ### Method
 
-TODO: M1 (simple regression on WTI), M2 (current WTI plus four weekly lags),
-M3 (polynomial in WTI, degree chosen by 10-fold CV), and M1 with Brent.
+Each model is fit by ordinary least squares on the training weeks, separately
+for gasoline and diesel:
+
+- **M1:** price on current WTI. This is the project baseline.
+- **M2:** current WTI plus four weekly lags, which lets pump prices catch up
+  with crude over about a month.
+- **M3:** a polynomial in WTI, to allow a curved relationship. The degree (1
+  to 5) is chosen by 10-fold cross-validation on the training weeks only.
+- **M1 with Brent** in place of WTI.
+
+Models are scored by test MSE and test RMSE (in dollars per gallon). Because
+weekly prices are strongly autocorrelated, the usual regression standard errors
+are too small, so we focus on prediction accuracy rather than significance.
 
 ### Results
 
 ```{r crude_baseline-table}
 results_table(crude_baseline_res,
-              caption = "Crude-only models, test weeks. M1 (WTI) is the benchmark for every other section.",
-              cols = c("outcome", "model", "train_r2", "test_rmse", "n_train", "n_test"))
+              caption = "Crude-only models, test weeks. Improvement is relative to M1 (WTI) for the same fuel. M1 (WTI) is the benchmark for every other section.",
+              cols = c("outcome", "model", "train_r2", "test_rmse", "improvement"))
 ```
 
-M1 explains `r pct(m1_gas$train_r2)` of the variation in real gasoline prices
-over the training weeks and `r pct(m1_diesel$train_r2)` for diesel, but its
-test RMSE is `r usd(m1_gas$test_rmse, 2)` per gallon for gasoline and
-`r usd(m1_diesel$test_rmse, 2)` for diesel. TODO: interpret.
+M1 fits the training weeks about equally well for both fuels: it explains
+`r pct(m1_gas$train_r2)` of the variation in real gasoline prices and
+`r pct(m1_diesel$train_r2)` for diesel. Out of sample, the two look very
+different. M1's test RMSE is `r usd(m1_gas$test_rmse, 2)` per gallon for
+gasoline but `r usd(m1_diesel$test_rmse, 2)` for diesel, and diesel's test MSE
+is `r round(m1_diesel$test_mse / m1_gas$test_mse, 1)` times larger. Scaled by the
+average test-period price, the typical error is
+`r pct(m1_gas$test_rmse / crude_baseline_mean_gas)` of the gasoline price and
+`r pct(m1_diesel$test_rmse / crude_baseline_mean_dsl)` of the diesel price.
 
-```{r crude_baseline-pred, fig.cap = "Actual real prices and crude-only predictions. TODO: what to notice (diesel's gap after the test period starts)."}
+Adding lags or curvature helps only a little: across both fuels, M2 and M3
+improve on M1 by between `r pct(min(crude_baseline_lagpoly$improvement))` and
+`r pct(max(crude_baseline_lagpoly$improvement))` (negative means worse than M1).
+Using Brent instead of WTI helps more, but it does not change the overall
+picture: the best crude-only diesel model, `r crude_baseline_best_dsl$model`,
+still misses by `r usd(crude_baseline_best_dsl$test_rmse, 2)` per gallon.
+
+```{r crude_baseline-pred, fig.cap = "Actual real prices (black) and crude-only predictions from M1 (red) and M2 (blue). The dashed line marks the start of the test period. Gasoline predictions stay close to actual prices after 2019; diesel prices sit above the predictions for most of the test period, most visibly in 2022."}
 fig("baseline_pred_over_time.png")
 ```
 
 ### What it means
 
-TODO.
+Crude oil alone is a strong benchmark for gasoline and a weak one for diesel.
+The gap is not because the diesel model fits worse in the training period; the
+two training $R^2$ values are nearly the same. It is because the relationship
+shifted after 2018. Diesel's margin over crude widened beyond anything seen in
+1994 to 2018, so M1 consistently under-predicts diesel in the test period
+(see the figure). Since the errors are a persistent gap rather than random noise,
+more flexible functions of crude (lags, polynomials) cannot fix them. Improving
+on the diesel baseline needs predictors that capture diesel-specific conditions,
+which is what the later sections try. For gasoline, M1 leaves much less room to
+improve.
 
 ### Limitations
 
-TODO.
+- **One test period.** The test weeks include the 2020 price crash and the 2022
+  spike, so the results may depend heavily on that window.
+- **Prices in levels.** Gas and crude both drift over time, so the high training
+  $R^2$ partly reflects shared trends and overstates how well crude explains
+  week-to-week changes.
+- **Standard errors.** Autocorrelation makes the usual standard errors too
+  small, so we make no claims about statistical significance.
+- **Next steps.** Model weekly price changes instead of levels, refit the model
+  on a rolling window so it can adapt to shifts like diesel's, and compare
+  against a random walk (this week's price equals last week's).
