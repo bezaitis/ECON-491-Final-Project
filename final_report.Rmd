@@ -1,0 +1,178 @@
+---
+title: "Do Gas Prices Follow Crude Oil?"
+subtitle: "ECON 491 Final Project, University of Illinois, Fall 2026"
+author: "TODO: group member names"
+date: "`r format(Sys.Date(), '%B %d, %Y')`"
+output:
+  pdf_document:
+    toc: true
+    number_sections: true
+    fig_caption: true
+    latex_engine: pdflatex
+header-includes:
+  - \usepackage{float}
+  - \floatplacement{figure}{H}
+fontsize: 11pt
+geometry: margin=1in
+---
+
+<!--
+Main report. Shared file: changes go through the group (see WRITEUP_GUIDELINES.md).
+Individual sections live in writeup/<topic>.Rmd and are pulled in automatically
+below; you don't need to edit this file to add yours.
+
+This file only READS results. Run run_all.R (or your own analysis script) first
+so output/ is current; nothing here fits a model.
+-->
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(echo = FALSE, message = FALSE, warning = FALSE,
+                      fig.align = "center", out.width = "95%")
+# Sections in writeup/ are knit as child documents, which knitr would otherwise
+# run from inside writeup/. Pin every chunk to the project folder so paths like
+# output/... work the same as in the analysis scripts.
+PROJ <- normalizePath(".")
+knitr::opts_knit$set(root.dir = PROJ)
+source(file.path(PROJ, "week_helpers.R"))   # TEST_START and the shared functions
+
+# ---- Helpers every section can use ----------------------------------------------
+# Read output/<name>_results.csv (the standard results format in the README).
+read_results <- function(name) {
+  path <- file.path(PROJ, "output", paste0(name, "_results.csv"))
+  if (!file.exists(path)) stop("Missing ", path, ": run the analysis script that writes it first.")
+  utils::read.csv(path, stringsAsFactors = FALSE)
+}
+# The row with the lowest test MSE for one outcome.
+best_model <- function(res, outcome) {
+  r <- res[res$outcome == outcome, ]
+  r[which.min(r$test_mse), ]
+}
+# Number formatting for inline text. usd() escapes $ so LaTeX doesn't read math.
+pct <- function(x, digits = 0) paste0(formatC(100 * x, format = "f", digits = digits), "\\%")
+usd <- function(x, digits = 3) paste0("\\$", formatC(x, format = "f", digits = digits))
+# A results table in the house style. cols picks and orders columns.
+results_table <- function(res, caption,
+                          cols = c("outcome", "model", "test_rmse", "improvement")) {
+  labels <- c(outcome = "Outcome", model = "Model", train_r2 = "Train $R^2$",
+              test_mse = "Test MSE", test_rmse = "Test RMSE (\\$/gal)",
+              n_train = "Train weeks", n_test = "Test weeks",
+              baseline_mse = "Baseline MSE", improvement = "Improvement vs M1")
+  cols <- intersect(cols, names(res))
+  out <- res[, cols, drop = FALSE]
+  if ("improvement" %in% cols) out$improvement <- pct(out$improvement, 1)
+  for (v in intersect(c("train_r2", "test_mse", "test_rmse", "baseline_mse"), cols)) {
+    out[[v]] <- formatC(out[[v]], format = "f", digits = 3)
+  }
+  out$model <- gsub("_", "\\\\_", out$model)
+  knitr::kable(out, col.names = unname(labels[cols]), caption = caption,
+               booktabs = TRUE, escape = FALSE, row.names = FALSE, align = "l")
+}
+# A figure saved by an analysis script. The path stays relative: LaTeX compiles
+# in the project folder and can't handle the spaces in an absolute path.
+fig <- function(file) knitr::include_graphics(file.path("output", "figures", file))
+
+# ---- Shared numbers --------------------------------------------------------------
+baseline <- read_results("baseline")
+m1_gas    <- baseline[baseline$outcome == "gas"    & grepl("^M1 simple \\(WTI\\)", baseline$model), ]
+m1_diesel <- baseline[baseline$outcome == "diesel" & grepl("^M1 simple \\(WTI\\)", baseline$model), ]
+core <- read_project_csv("data/core_weekly.csv")
+
+# ---- Sections --------------------------------------------------------------------
+# The baseline comes first, then every other writeup/<topic>.Rmd in name order.
+# Files starting with "_" (the template) are skipped.
+sections <- sort(list.files("writeup", pattern = "^[a-z][a-z0-9_]*\\.Rmd$", full.names = TRUE))
+first    <- file.path("writeup", "crude_baseline.Rmd")
+sections <- c(intersect(first, sections), setdiff(sections, first))
+```
+
+# Introduction
+
+TODO (group): the question, why it matters, and a one-paragraph preview of the
+findings. The question: how well does crude oil alone predict U.S. retail
+gasoline and diesel prices, and how much does each additional set of predictors
+improve on that?
+
+# Data
+
+Every model in this report is built on one shared weekly dataset: one row per
+week from `r format(min(core$week), "%B %Y")` to `r format(max(core$week), "%B %Y")`
+(`r format(nrow(core), big.mark = ",")` weeks), keyed on the Monday the U.S.
+Energy Information Administration surveys retail pump prices. It holds retail
+regular gasoline (FRED GASREGW) and on-highway diesel (GASDESW, from 1994),
+WTI and Brent crude spot prices averaged over the trading days of the prior
+week, and CPI-U, which we use to express every price in constant 2025 dollars.
+Each question adds its own variables from a separate side file merged on the
+same week key; those are described in its section.
+
+TODO (group): anything else the reader needs about the data (sources, the
+October 2025 CPI gap, the April 2020 negative WTI price).
+
+# How models are compared
+
+Every model is trained on weeks before `r format(TEST_START, "%B %d, %Y")` and
+scored on the same `r m1_gas$n_test` test weeks from that date on. The
+benchmark is the crude-only baseline (M1): real retail price regressed on the
+real WTI price per gallon. On the test weeks it has a root mean squared error
+of `r usd(m1_gas$test_rmse, 2)` per gallon for gasoline and
+`r usd(m1_diesel$test_rmse, 2)` for diesel. Each section reports its models'
+improvement over M1, defined as $1 - \text{MSE}_\text{model} / \text{MSE}_\text{M1}$,
+with M1 refit on that section's exact training weeks.
+
+# Results by question
+
+```{r sections, child = sections}
+```
+
+# Comparison across questions
+
+```{r comparison}
+# Draft: the best model per question and outcome, by test MSE. Replace with the
+# table build_final.R produces once it exists.
+files <- Sys.glob(file.path("output", "*_results.csv"))
+cmp <- do.call(rbind, lapply(files, function(f) {
+  r <- utils::read.csv(f, stringsAsFactors = FALSE)
+  if (!"improvement" %in% names(r)) r$improvement <- NA
+  q <- sub("_results\\.csv$", "", basename(f))
+  # The baseline row is M1 itself, not the best of the baseline file's models.
+  if (q == "baseline") r <- r[grepl("^M1 simple \\(WTI\\)", r$model), ]
+  do.call(rbind, lapply(unique(r$outcome), function(o) {
+    b <- best_model(r, o)
+    data.frame(question = q, outcome = o, model = b$model,
+               test_rmse = b$test_rmse, improvement = b$improvement)
+  }))
+}))
+cmp <- cmp[order(cmp$outcome != "gas", cmp$question), ]
+cmp$improvement <- ifelse(is.na(cmp$improvement), "(baseline)", pct(cmp$improvement, 1))
+cmp$test_rmse   <- formatC(cmp$test_rmse, format = "f", digits = 3)
+cmp$question    <- gsub("_", " ", cmp$question)
+knitr::kable(cmp, col.names = c("Question", "Outcome", "Best model", "Test RMSE (\\$/gal)",
+                                "Improvement vs M1"),
+             caption = "Best model from each question, test weeks.",
+             booktabs = TRUE, escape = FALSE, row.names = FALSE, align = "l")
+```
+
+TODO (group): read across the table. Note that models using last week's pump
+price have a different information set from M1; their sections compare them
+with a random walk as well.
+
+# Conclusion
+
+TODO (group).
+
+# Reproducing these results {-}
+
+Open `ECON491_gas.Rproj` in RStudio and run `run_all.R`. It installs any
+missing packages, rebuilds the core and side datasets from the original
+downloads in `data/raw/` (no new data is pulled), runs every analysis script in
+a fresh R session, and knits this report. See `README.md` for the project
+layout.
+
+```{r session}
+si <- sessionInfo()
+pk <- c("boot", "glmnet", "tree", "randomForest", "rpart", "e1071", "rmarkdown", "knitr")
+pk <- pk[vapply(pk, requireNamespace, logical(1), quietly = TRUE)]
+ver <- vapply(pk, function(p) as.character(utils::packageVersion(p)), "")
+```
+
+This report was knit with `r si$R.version$version.string` on
+`r si$running`. Package versions: `r paste(pk, ver, collapse = ", ")`.
