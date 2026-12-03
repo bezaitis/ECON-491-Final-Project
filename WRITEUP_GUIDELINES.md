@@ -81,14 +81,10 @@ tinytex::install_tinytex()
 
 ## Submitting
 
-At the end, one person:
+At the end, once everyone has signed off, one person:
 
 1. Runs `run_all.R` in a fresh R session. It rebuilds every result from `data/raw/` and knits `final_report.pdf`.
 2. Commits the final PDF and outputs.
-3. Builds the zip from the committed project, which leaves out RStudio's session files:
-
-```bash
-git archive --format=zip --prefix=ECON491_gas/ -o ECON491_final_project.zip HEAD
-```
+3. Runs `package_submission.R`. It builds `ECON491_final_project.zip` from the committed project, leaves out what the professor doesn't need (these guidelines, the templates, the packaging script), and swaps this README for `SUBMISSION_README.md`, which is written for the professor. It stops if anything is uncommitted or the PDF is older than the results.
 
 The professor unzips it, opens `ECON491_gas.Rproj`, and runs `run_all.R`.
