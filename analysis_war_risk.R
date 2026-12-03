@@ -32,7 +32,8 @@ df$wti_real_gal <- df$wti_real / 42
 
 # Load the original monthly geopolitical risk data.
 gpr_monthly <- read.csv("data/raw/gpr_monthly.csv",
-                        stringsAsFactors = FALSE)
+                        stringsAsFactors = FALSE,
+                        fileEncoding = "UTF-8-BOM")
 
 gpr_monthly <- gpr_monthly[, c("month", "GPR", "GPRT", "GPRA")]
 names(gpr_monthly) <- c("date", "gpr", "gprt", "gpra")

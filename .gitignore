@@ -12,3 +12,6 @@
 *.log
 *_files/
 *_cache/
+
+# Submission zip (built by package_submission.R)
+ECON491_final_project.zip
