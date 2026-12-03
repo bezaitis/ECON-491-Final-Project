@@ -47,7 +47,7 @@ prior week's observations and is divided by 42. All models use the original
 `r format(m1_gas$n_train, big.mark = ",")` training and `r m1_gas$n_test` holdout
 weeks. From the survey date we mark the general federal retail summer-blend
 window (June 1 to September 15) and Atlantic hurricane season (June 1 to
-November 30). [EPA gasoline volatility
+November 30). Sources: [EPA gasoline volatility
 rules](https://www.epa.gov/gasoline-standards/gasoline-reid-vapor-pressure)
 and [NOAA hurricane climatology](https://www.nhc.noaa.gov/climo/).
 
