@@ -169,7 +169,7 @@ layout.
 
 ```{r session}
 si <- sessionInfo()
-pk <- c("boot", "glmnet", "tree", "randomForest", "rpart", "e1071", "rmarkdown", "knitr")
+pk <- c("boot", "glmnet", "tree", "randomForest", "rpart", "e1071", "leaps", "rmarkdown", "knitr")
 pk <- pk[vapply(pk, requireNamespace, logical(1), quietly = TRUE)]
 ver <- vapply(pk, function(p) as.character(utils::packageVersion(p)), "")
 ```

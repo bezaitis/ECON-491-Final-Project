@@ -1,0 +1,7 @@
+"outcome","model","normalized_rmse"
+"gas","R1 additive risk",0.0744399709182737
+"gas","R2 risk interactions",0.0839582865015614
+"gas","R3 best subset",0.0744399709182737
+"diesel","R1 additive risk",0.18105290854056
+"diesel","R2 risk interactions",0.178032433029388
+"diesel","R3 best subset",0.184418990141953

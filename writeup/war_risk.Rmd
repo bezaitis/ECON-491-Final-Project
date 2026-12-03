@@ -1,0 +1,196 @@
+
+## War and risk: Does risk change crude oil price pass-through? {#war_risk}
+
+*Lucas Meyer. Data: `build_side_war_risk.R`. Models: `analysis_war_risk.R`.*
+
+```{r war_risk-setup}
+war_risk_res <- read_results("war_risk")
+
+war_risk_best_gas <- best_model(war_risk_res, "gas")
+war_risk_best_dsl <- best_model(war_risk_res, "diesel")
+
+war_risk_r1_gas <- subset(
+  war_risk_res, outcome == "gas" & model == "R1 additive risk"
+)
+
+war_risk_r1_dsl <- subset(
+  war_risk_res, outcome == "diesel" & model == "R1 additive risk"
+)
+
+war_risk_r2_gas <- subset(
+  war_risk_res, outcome == "gas" & model == "R2 risk interactions"
+)
+
+war_risk_r2_dsl <- subset(
+  war_risk_res, outcome == "diesel" & model == "R2 risk interactions"
+)
+
+war_risk_norm <- read.csv("output/war_risk_normalized.csv")
+
+war_risk_norm_gas <- subset(
+  war_risk_norm,
+  outcome == "gas" & model == war_risk_best_gas$model
+)
+
+war_risk_norm_dsl <- subset(
+  war_risk_norm,
+  outcome == "diesel" & model == war_risk_best_dsl$model
+)
+```
+
+### Question
+
+This section examines whether geopolitical and financial risk improve
+predictions of retail gasoline and diesel prices beyond crude oil prices
+alone. Geopolitical conflicts, supply disruptions, and financial
+uncertainty may affect retail fuel prices through channels not fully
+captured by crude oil prices. We also investigate whether the relationship
+between crude oil and retail fuel prices changes during periods of
+heightened risk.
+
+### Data
+
+We supplement the shared weekly dataset with five measures of financial
+and geopolitical risk. Financial uncertainty is measured using the
+CBOE Volatility Index (VIX), obtained from FRED under series ID VIXCLS,
+with observations beginning on January 2, 1990.
+
+Geopolitical risk is measured using the indices developed by Caldara
+and Iacoviello. These include the monthly Geopolitical Risk Index
+(GPR), Geopolitical Threats Index (GPRT), Geopolitical Acts Index
+(GPRA), and daily Geopolitical Risk Index (GPRD). All four series
+begin in January 1985.
+
+Daily VIX and GPRD observations are averaged over the seven days
+preceding each Monday observation. The monthly geopolitical risk
+indices are lagged by one calendar month to reduce lookahead bias.
+All predictors are merged with the core dataset using the shared
+Monday week key.
+
+We retain observations with complete data across both fuel prices,
+crude oil prices, crude oil lags, and risk predictors. The crude oil
+lags are used to align the modeling sample with the baseline, rather
+than as additional predictors. The resulting sample contains
+`r format(war_risk_best_gas$n_train, big.mark = ",")` training weeks
+and `r war_risk_best_gas$n_test` test weeks, with the test period
+beginning on `r format(TEST_START, "%B %d, %Y")`.
+
+### Method
+
+We estimate three alternative model specifications separately for
+gasoline and diesel, using the crude-only linear regression (M1)
+as the benchmark.
+
+The first model (R1) extends M1 by including all five risk predictors
+as additive explanatory variables. This specification tests whether
+risk measures provide additional predictive information beyond
+crude oil prices.
+
+The second model (R2) introduces interactions between crude oil prices
+and each risk predictor, allowing estimated crude oil price
+pass-through to vary with geopolitical and financial risk conditions.
+Partial F-tests compare the additive and interaction specifications.
+
+The third model (R3) uses exhaustive best subset selection, requiring
+crude oil prices to remain in every candidate specification while
+allowing risk predictors to be excluded. Adjusted $R^2$ and BIC are
+examined as supplementary selection criteria for risk-augmented
+subsets, while cross-validation determines the final model size.
+
+We use five expanding-window cross-validation folds within the
+training sample. The first half of the training observations forms
+the initial estimation window, and the remaining observations are
+divided into consecutive validation periods. Subset selection is
+repeated within each estimation window to prevent validation data
+from influencing predictor selection.
+
+The final models are estimated using the full training sample and
+evaluated on the common test period. M1 is refit on the same training
+observations to ensure a consistent comparison.
+
+### Results compared with the baseline
+
+```{r war_risk-table}
+results_table(
+  war_risk_res,
+  caption = paste(
+    "Test performance of war and risk models.",
+    "Improvement is relative to M1 refit on the same training weeks."
+  )
+)
+```
+
+For gasoline, the additive risk model achieves a test RMSE of
+`r usd(war_risk_r1_gas$test_rmse)` per gallon, reducing test MSE by
+`r pct(war_risk_r1_gas$improvement, 2)` relative to M1. Best subset
+selection retains all risk predictors, producing the same
+specification and predictive performance as R1.
+
+For diesel, the additive model reduces test MSE by
+`r pct(war_risk_r1_dsl$improvement, 2)`, while the interaction model
+achieves the largest improvement of
+`r pct(war_risk_r2_dsl$improvement, 2)`, with a test RMSE of
+`r usd(war_risk_r2_dsl$test_rmse)` per gallon. In contrast, the
+gasoline interaction model increases test MSE by
+`r pct(-war_risk_r2_gas$improvement, 2)` relative to M1.
+
+Best subset selection retains only crude oil prices for diesel,
+resulting in no improvement over the baseline.
+
+Relative to mean test-period fuel prices, the best gasoline and
+diesel models have normalized RMSEs of
+`r pct(war_risk_norm_gas$normalized_rmse, 2)` and
+`r pct(war_risk_norm_dsl$normalized_rmse, 2)`, respectively.
+
+```{r war_risk-figure, fig.cap = "Percentage reduction in test MSE relative to the crude-only baseline (M1). Positive values indicate improved predictive performance. Risk interactions improve diesel predictions but substantially worsen gasoline predictions.", out.width = "95%"}
+fig("war_risk_improvement.png")
+```
+
+### What it means
+
+Our results suggest that geopolitical and financial risk provide
+greater incremental predictive value for diesel than for gasoline
+during the test period. While the additive model improves predictions
+for both fuels, the interaction model reveals substantial differences
+in predictive performance between them.
+
+For gasoline, introducing interactions increases training $R^2$ from
+`r round(war_risk_r1_gas$train_r2, 4)` to
+`r round(war_risk_r2_gas$train_r2, 4)`, despite substantially worsening
+test performance. This illustrates how additional model flexibility
+can improve in-sample fit without improving generalization.
+
+For diesel, chronological cross-validation favors the crude-only
+specification during best subset selection, despite the improvements
+achieved by R1 and R2 during the test period. This suggests that the
+predictive usefulness of risk measures may vary across historical
+periods.
+
+Diesel also remains more difficult to predict after accounting for
+differences in average fuel prices, as demonstrated by its higher
+normalized RMSE.
+
+Overall, crude oil remains the primary predictor in our models.
+Risk measures provide some additional predictive information,
+particularly for diesel, but their usefulness depends on the model
+specification and evaluation period. We do not estimate confidence
+intervals for differences in test MSE, so we cannot determine whether
+the observed improvements exceed their sampling uncertainty.
+
+### Limitations
+
+The geopolitical risk indices measure related concepts and may
+contain overlapping information, potentially leading to
+multicollinearity and unstable coefficient estimates. Relationships
+between crude oil, risk, and retail fuel prices may also change
+over time.
+
+Although lagging monthly risk measures reduces potential lookahead
+bias, exact historical publication dates have not been verified.
+The models identify predictive associations rather than causal
+effects of geopolitical events on retail fuel prices.
+
+Finally, our analysis relies on a single chronological test period.
+Future work could examine predictive performance across different
+conflict periods and use a block bootstrap to quantify uncertainty
+in MSE improvements while accounting for temporal dependence.

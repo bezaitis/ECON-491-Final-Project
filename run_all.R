@@ -22,7 +22,7 @@
 
 packages <- c(
   # analysis scripts
-  "boot", "glmnet", "tree", "randomForest", "rpart", "e1071",
+  "boot", "glmnet", "tree", "randomForest", "rpart", "e1071", "leaps",
   # report
   "rmarkdown", "knitr", "tinytex"
 )
