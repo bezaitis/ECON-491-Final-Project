@@ -1,0 +1,77 @@
+<!--
+writeup/_TEMPLATE.Rmd: starting point for your section of the final report.
+
+1. Copy this file to writeup/<topic>.Rmd, using the topic in your script names
+   (analysis_<topic>.R). final_report.Rmd picks it up automatically.
+2. Replace every TOPIC below with your topic (e.g. war_risk), including in chunk
+   labels and object names. Replace the TODO text.
+3. Knit final_report.Rmd to check your section. Full rules: WRITEUP_GUIDELINES.md.
+
+Rules that break the knit if ignored:
+- No YAML header and no knitr::opts_chunk$set(): this is a section, not a document.
+- Every chunk label starts with your topic (TOPIC-results, not results).
+- Every object you create starts with your topic (TOPIC_res, not res): all
+  sections share one R session, so a plain name can overwrite someone else's.
+- Don't fit models here. Read what analysis_TOPIC.R saved in output/.
+
+Helpers from final_report.Rmd you can use:
+  read_results("TOPIC")        your output/TOPIC_results.csv
+  best_model(res, "gas")       the row with the lowest test MSE for one outcome
+  results_table(res, caption)  a formatted table; cols = c(...) picks columns
+  fig("TOPIC_name.png")        a figure from output/figures/
+  pct(x), usd(x)               0.123 -> "12%", 0.26 -> "$0.260" in the text
+  m1_gas, m1_diesel            the baseline M1 rows (test_rmse, test_mse, ...)
+-->
+
+## TODO: your question as a title {#TOPIC}
+
+*TODO: your name. Data: `build_side_TOPIC.R` (or "core data only"). Models: `analysis_TOPIC.R`.*
+
+```{r TOPIC-setup}
+TOPIC_res      <- read_results("TOPIC")
+TOPIC_best_gas <- best_model(TOPIC_res, "gas")
+TOPIC_best_dsl <- best_model(TOPIC_res, "diesel")
+```
+
+### Question
+
+TODO: what you asked and why it could improve on crude alone. Two to four sentences.
+
+### Data
+
+TODO: the variables you added, their source and series IDs, when they start,
+and how they were put on the weekly key. Say how you avoided lookahead (lags on
+monthly or delayed data). If you used only the core, say which variables you
+built from it.
+
+### Method
+
+TODO: the models you fit and how you tuned them (which course methods, how CV
+folds respected time order). Keep it to what a reader needs to trust the
+results; the code is in `analysis_TOPIC.R`.
+
+### Results compared with the baseline
+
+```{r TOPIC-table}
+results_table(TOPIC_res, caption = "TODO: caption. Test weeks; improvement is relative to M1 refit on the same training weeks.")
+```
+
+Your best gasoline model, `r TOPIC_best_gas$model`, has a test RMSE of
+`r usd(TOPIC_best_gas$test_rmse)` per gallon, a `r pct(TOPIC_best_gas$improvement)`
+improvement over the baseline. For diesel, `r TOPIC_best_dsl$model` reaches
+`r usd(TOPIC_best_dsl$test_rmse)` (`r pct(TOPIC_best_dsl$improvement)`).
+TODO: rewrite these sentences in your own words and keep the inline numbers.
+
+```{r TOPIC-figure, fig.cap = "TODO: caption that says what to notice."}
+fig("TOPIC_TODO.png")
+```
+
+### What it means
+
+TODO: does your set of predictors improve on crude alone, by how much, and for
+which fuel? Is the gain bigger than its uncertainty? If your models use last
+week's pump price, compare them with a random walk as well as with M1.
+
+### Limitations
+
+TODO: what could make the result misleading, and what you would try next.

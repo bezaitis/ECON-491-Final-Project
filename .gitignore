@@ -6,3 +6,9 @@
 
 # macOS
 .DS_Store
+
+# R Markdown knit intermediates (commit final_report.pdf only at the end)
+*.tex
+*.log
+*_files/
+*_cache/

@@ -4,11 +4,13 @@ Group project for ECON 491 (Applied Machine Learning in Economics), UIUC, Fall 2
 
 **The question.** How well does crude oil alone predict U.S. retail gasoline and diesel prices, and how much does each additional set of predictors (supply, war and risk, seasonality, and so on) improve on that?
 
-Open `ECON491_gas.Rproj` in RStudio before running anything, so file paths resolve to this folder. Read `MERGE_GUIDELINES.md` before adding data.
+Open `ECON491_gas.Rproj` in RStudio before running anything, so file paths resolve to this folder. Read `MERGE_GUIDELINES.md` before adding data and `WRITEUP_GUIDELINES.md` before writing your report section.
+
+**Deliverable.** One R Markdown report knit to PDF (`final_report.Rmd`), submitted with the whole project folder zipped so the professor can rerun every result with `run_all.R`.
 
 ## How the project works
 
-Every part of the project moves through the same five stages. Each person owns one question and the files for it; the shared files tie everything together.
+Every part of the project moves through the same six stages. Each person owns one question and the files for it; the shared files tie everything together.
 
 **1. Core data (shared, built once).** `build_core.R` pulls retail gas, diesel, WTI, Brent, and CPI from FRED and writes `data/core_weekly.csv`: one row per week, keyed on `week` (the Monday EIA collects pump prices), with nominal and real prices. Everyone builds on this file and nobody edits it. Changes to it go through the group.
 
@@ -18,7 +20,9 @@ Every part of the project moves through the same five stages. Each person owns o
 
 **4. Compare to the baseline.** Every model is judged by how much it beats the crude-only baseline on the same test weeks (see How models are compared). Save your results as `output/<topic>_results.csv` in the standard format and your figures as `output/figures/<topic>_*.png`.
 
-**5. Assemble.** `build_final.R` (written at the end) stacks every `output/*_results.csv` into one comparison table and builds the fully merged panel for the all-predictor models. In the write-up, each person writes the section for their question and reports results against the baseline.
+**5. Write up.** Copy `writeup/_TEMPLATE.Rmd` to `writeup/<topic>.Rmd` and write the section for your question: what you added, how you modeled it, and how it compares with the baseline. The section reads your saved results and figures (it never fits models), and `final_report.Rmd` includes it automatically. Rules and checklist: `WRITEUP_GUIDELINES.md`.
+
+**6. Assemble.** `build_final.R` (written at the end) stacks every `output/*_results.csv` into one comparison table and builds the fully merged panel for the all-predictor models. `run_all.R` reruns every script in a fresh R session and knits `final_report.pdf`; that run, plus the zipped project, is the submission.
 
 ### Folder layout
 
@@ -26,11 +30,17 @@ Every part of the project moves through the same five stages. Each person owns o
 Final Project/
 ├── README.md                 this overview
 ├── MERGE_GUIDELINES.md       data rules: week key, units, naming, missing values
+├── WRITEUP_GUIDELINES.md     report rules: your section, knitting, submitting
+├── run_all.R                 reruns everything and knits the report (what the professor runs)
+├── final_report.Rmd          main report; pulls in every writeup/<topic>.Rmd
 ├── week_helpers.R            shared functions (dates, checks, merging, lags, test split)
 ├── build_core.R              builds the core dataset
 ├── build_side_<topic>.R      each person's data script
 ├── analysis_<topic>.R        each person's models
 ├── build_final.R             stacks all results (end of project)
+├── writeup/
+│   ├── _TEMPLATE.Rmd         copy this to start your section
+│   └── <topic>.Rmd           each person's report section
 ├── data/
 │   ├── raw/                  original downloads, unedited (the shared data vintage)
 │   ├── core_weekly.csv       shared core
@@ -85,4 +95,4 @@ Keep the column names exactly so `build_final.R` can stack every file.
 
 ## Git workflow
 
-Pull before you start. Commit only your own files (`build_side_<topic>.R`, `analysis_<topic>.R`, `data/side_<topic>.csv`, your outputs and any new raw downloads), and push when your script runs top to bottom in a fresh R session. Changes to shared files (`week_helpers.R`, `build_core.R`, the core CSV, this README, the guidelines) go to the group first.
+Pull before you start. Commit only your own files (`build_side_<topic>.R`, `analysis_<topic>.R`, `data/side_<topic>.csv`, `writeup/<topic>.Rmd`, your outputs and any new raw downloads), and push when your script runs top to bottom in a fresh R session and `final_report.Rmd` knits with your section. Changes to shared files (`week_helpers.R`, `build_core.R`, the core CSV, `final_report.Rmd`, `run_all.R`, this README, the guidelines) go to the group first. If your script needs a new package, add it to the `packages` list in `run_all.R` and tell the group.
